@@ -1,0 +1,8 @@
+parameters:
+    level: 8
+    paths:
+        - src
+        - database/seeders
+    tmpDir: storage/cache/phpstan
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: false

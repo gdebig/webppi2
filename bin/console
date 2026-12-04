@@ -1,0 +1,270 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('CLI only.');
+}
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+use App\Services\Legacy\LegacyImportService;
+use Core\Console\AdminCreator;
+use Core\Console\StorageSecurer;
+use Core\Database\Connection;
+use Core\Database\Migrator;
+use Core\Queue\Worker;
+use Core\Security\Crypto;
+use Core\Security\Hasher;
+use Core\Support\Clock;
+use Core\Support\Str;
+use Database\Seeders\DatabaseSeeder;
+
+$command = $argv[1] ?? 'help';
+$args = array_slice($argv, 2);
+
+/**
+ * @param list<string> $args
+ * @return array<string, string|bool>
+ */
+function parseOptions(array $args): array
+{
+    $opts = [];
+    foreach ($args as $arg) {
+        if (str_starts_with($arg, '--')) {
+            $eq = strpos($arg, '=');
+            if ($eq !== false) {
+                $opts[substr($arg, 2, $eq - 2)] = substr($arg, $eq + 1);
+            } else {
+                $opts[substr($arg, 2)] = true;
+            }
+        }
+    }
+
+    return $opts;
+}
+
+function promptLine(string $label): string
+{
+    echo $label;
+    $line = fgets(STDIN);
+
+    return is_string($line) ? trim($line) : '';
+}
+
+function promptHidden(string $label): string
+{
+    echo $label;
+    if (DIRECTORY_SEPARATOR === '\\') {
+        $cmd = 'powershell -NoProfile -Command "$p = Read-Host -AsSecureString; [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($p))"';
+        $val = shell_exec($cmd);
+        echo "\n";
+
+        return is_string($val) ? trim($val) : '';
+    }
+
+    system('stty -echo');
+    $line = fgets(STDIN);
+    system('stty echo');
+    echo "\n";
+
+    return is_string($line) ? trim($line) : '';
+}
+
+function writeAppKey(string $envPath): string
+{
+    $key = Crypto::generateKey();
+    $contents = is_file($envPath) ? (string) file_get_contents($envPath) : '';
+    if (preg_match('/^APP_KEY=.*$/m', $contents) === 1) {
+        $contents = (string) preg_replace('/^APP_KEY=.*$/m', 'APP_KEY=' . $key, $contents);
+    } else {
+        $contents .= "\nAPP_KEY=" . $key . "\n";
+    }
+    file_put_contents($envPath, $contents);
+
+    return $key;
+}
+
+$options = parseOptions($args);
+
+if ($command === 'help' || $command === '--help') {
+    echo "FAIR2 — Web PPI FT UI CLI\n";
+    echo "Perintah tersedia:\n";
+    echo "  install         Menjalankan setup lengkap (cek PHP/.env, key:generate, migrate, db:seed, storage:secure, admin:create)\n";
+    echo "  key:generate    Membuat APP_KEY baru (sodium 32-byte)\n";
+    echo "  migrate         Menjalankan migrasi SQL di database/migrations/\n";
+    echo "  db:seed         Mengisi data referensi, kompetensi, rubrik Bakuan PII, MK, pemetaan, huruf mutu, dan pengaturan\n";
+    echo "  storage:secure  Membuat/memeriksa .htaccess pengaman di root proyek dan storage/\n";
+    echo "  admin:create    Membuat akun Super Admin pertama (--name=... --username=... --email=... [--generate] [--additional])\n";
+    echo "  jobs:work       Memproses antrean pekerjaan di tabel jobs (--once untuk satu siklus)\n";
+    echo "  schedule:run    Menjalankan tugas berkala (bersihkan import > 30 hari, kedaluwarsa impersonate)\n";
+    echo "  legacy:import   Migrasi idempoten dari database engine lama (2022ppirpl)\n";
+    exit(0);
+}
+
+if ($command === 'storage:secure') {
+    $written = (new StorageSecurer())->secure($root);
+    echo 'Berhasil mengamankan ' . count($written) . " berkas .htaccess.\n";
+    exit(0);
+}
+
+if ($command === 'key:generate') {
+    $envPath = $root . DIRECTORY_SEPARATOR . '.env';
+    if (!is_file($envPath)) {
+        fwrite(STDERR, "Berkas .env tidak ditemukan. Salin dari .env.example terlebih dahulu.\n");
+        exit(1);
+    }
+    $key = writeAppKey($envPath);
+    echo "APP_KEY berhasil dibuat: {$key}\n";
+    exit(0);
+}
+
+$bootstrap = require $root . '/src/bootstrap.php';
+
+try {
+    if ($command === 'install') {
+        $requiredExt = ['pdo_mysql', 'mbstring', 'intl', 'fileinfo', 'sodium', 'curl', 'zip', 'gd'];
+        foreach ($requiredExt as $ext) {
+            if (!extension_loaded($ext)) {
+                fwrite(STDERR, "Ekstensi PHP wajib tidak aktif: {$ext}\n");
+                exit(1);
+            }
+        }
+
+        $envPath = $root . DIRECTORY_SEPARATOR . '.env';
+        if (!is_file($envPath)) {
+            copy($root . DIRECTORY_SEPARATOR . '.env.example', $envPath);
+            echo "Berkas .env telah dibuat dari .env.example. Isi kredensial database lalu jalankan `php bin/console install` kembali.\n";
+            exit(0);
+        }
+
+        $app = $bootstrap($root);
+        if (($_ENV['APP_KEY'] ?? '') === '') {
+            writeAppKey($envPath);
+            echo "APP_KEY berhasil dibuat.\n";
+        }
+
+        $conn = $app->make(Connection::class);
+        $ran = (new Migrator($conn, $root . '/database/migrations'))->migrate();
+        echo 'Migrasi selesai (' . count($ran) . " berkas baru).\n";
+
+        (new DatabaseSeeder())->run($conn);
+        echo "Seeder referensi dan Bakuan PII selesai.\n";
+
+        $written = (new StorageSecurer())->secure($root);
+        echo 'Folder storage diamankan (' . count($written) . " .htaccess).\n";
+
+        $superCount = (int) $conn->fetchColumn(
+            'SELECT COUNT(*) FROM role_user ru INNER JOIN roles r ON r.id = ru.role_id WHERE r.slug = ?',
+            ['superadmin']
+        );
+        if ($superCount === 0) {
+            echo "Belum ada akun Super Admin. Jalankan `php bin/console admin:create` untuk membuatnya.\n";
+        }
+        exit(0);
+    }
+
+    $app = $bootstrap($root);
+
+    if ($command === 'migrate') {
+        $conn = $app->make(Connection::class);
+        $ran = (new Migrator($conn, $root . '/database/migrations'))->migrate();
+        echo 'Migrasi dijalankan: ' . ($ran === [] ? 'tidak ada migrasi baru.' : implode(', ', $ran)) . "\n";
+        exit(0);
+    }
+
+    if ($command === 'db:seed') {
+        $conn = $app->make(Connection::class);
+        (new DatabaseSeeder())->run($conn);
+        echo "Seeder berhasil dijalankan.\n";
+        exit(0);
+    }
+
+    if ($command === 'admin:create') {
+        $name = is_string($options['name'] ?? null) ? $options['name'] : promptLine('Nama lengkap Super Admin: ');
+        $username = is_string($options['username'] ?? null) ? $options['username'] : promptLine('Username: ');
+        $email = is_string($options['email'] ?? null) ? $options['email'] : promptLine('Email: ');
+        $generate = ($options['generate'] ?? false) === true;
+        $additional = ($options['additional'] ?? false) === true;
+
+        if ($generate) {
+            $password = Str::randomPassword(20);
+        } else {
+            $password = promptHidden('Password (min 10 karakter): ');
+            $confirm = promptHidden('Ulangi password: ');
+            if ($password !== $confirm) {
+                fwrite(STDERR, "Konfirmasi password tidak cocok.\n");
+                exit(1);
+            }
+        }
+
+        $creator = new AdminCreator(
+            $app->make(Connection::class),
+            $app->make(Hasher::class),
+            $app->make(Clock::class)
+        );
+        $userId = $creator->create($name, $username, $email, $password, $additional);
+        echo "Akun Super Admin #{$userId} ({$username}) berhasil dibuat (wajib ganti password saat login pertama).\n";
+        if ($generate) {
+            echo "Password sementara (tampil sekali, simpan di tempat aman): {$password}\n";
+        }
+        exit(0);
+    }
+
+    if ($command === 'jobs:work') {
+        $worker = $app->make(Worker::class);
+        $once = ($options['once'] ?? false) === true;
+        if ($once) {
+            $count = $worker->runAllPending('default', 100);
+            echo "Diproses {$count} pekerjaan.\n";
+            exit(0);
+        }
+        echo "Worker antrean FAIR2 aktif. Tekan Ctrl+C untuk berhenti.\n";
+        while (true) {
+            if (!$worker->runNext('default')) {
+                sleep(2);
+            }
+        }
+    }
+
+    if ($command === 'schedule:run') {
+        $conn = $app->make(Connection::class);
+        $clock = $app->make(Clock::class);
+        $cutoffImp = $clock->now()->modify('-30 minutes')->format('Y-m-d H:i:s');
+        $expired = $conn->execute(
+            'UPDATE impersonations SET ended_at = ? WHERE ended_at IS NULL AND started_at < ?',
+            [$clock->nowSql(), $cutoffImp]
+        )->rowCount();
+
+        $cutoffImport = $clock->now()->modify('-30 days')->format('Y-m-d H:i:s');
+        $oldImports = $conn->fetchAll('SELECT id, stored_path FROM student_imports WHERE created_at < ?', [$cutoffImport]);
+        $cleaned = 0;
+        $storage = $app->make(Core\Storage\PrivateStorage::class);
+        foreach ($oldImports as $imp) {
+            if (is_string($imp['stored_path'] ?? null)) {
+                $storage->delete($imp['stored_path']);
+                $cleaned++;
+            }
+        }
+        echo "Schedule selesai: {$expired} sesi impersonate ditutup, {$cleaned} berkas import lama dibersihkan.\n";
+        exit(0);
+    }
+
+    if ($command === 'legacy:import') {
+        $dbCfg = require $root . '/config/database.php';
+        $legacyConn = Connection::fromConfig($dbCfg['legacy']);
+        $service = $app->make(LegacyImportService::class);
+        $summary = $service->run($legacyConn, (string) ($dbCfg['legacy']['uploads_path'] ?? ''));
+        echo json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
+        exit($summary['reconciled'] ? 0 : 1);
+    }
+
+    fwrite(STDERR, "Perintah tidak dikenal: {$command}. Jalankan `php bin/console help`.\n");
+    exit(1);
+} catch (Throwable $e) {
+    fwrite(STDERR, 'Galat: ' . $e->getMessage() . "\n");
+    exit(1);
+}

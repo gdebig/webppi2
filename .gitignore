@@ -1,0 +1,48 @@
+# Rahasia dan konfigurasi lokal
+.env
+.env.*
+!.env.example
+config/*.local.php
+*.pem
+*.key
+*.p12
+*.pfx
+auth.json
+
+# Data pengguna, unggahan, log, backup, dump
+storage/private/**
+storage/logs/**
+storage/cache/**
+storage/sessions/**
+storage/backups/**
+!storage/**/.gitkeep
+!storage/**/.htaccess
+*.sql
+!database/migrations/*.sql
+*.sql.gz
+*.dump
+*.bak
+*.log
+
+# Dependensi dan hasil build
+vendor/
+node_modules/
+public/build/
+public/hot
+dist/
+
+# Uji dan alat
+.phpunit.cache/
+.phpunit.result.cache
+coverage/
+playwright-report/
+test-results/
+.php-cs-fixer.cache
+
+# Editor dan OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,61 @@
+name: CI FAIR2 Web PPI FT UI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5', '8.6']
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: fair2_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mbstring, intl, fileinfo, sodium, curl, zip, gd
+          tools: composer
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env
+      - run: php bin/console storage:secure
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
+      - run: vendor/bin/phpstan analyse
+      - run: vendor/bin/phpunit
+      - run: vendor/bin/phpunit --group security
+      - run: composer audit
+      - name: Check unescaped output in views
+        run: |
+          if grep -rnE '<\?=\s*(?!e\(|sanitized_html\(|csrf_field\(|method_field\(|vite\(|partial\(|__\()' views/; then
+            echo "Unescaped output found in views/"
+            exit 1
+          fi

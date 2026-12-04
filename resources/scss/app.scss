@@ -1,0 +1,53 @@
+// Tema FAIR2 — Web PPI FT UI (DESIGN.md bagian 3)
+$primary: #1A3E72;
+$secondary: #64748b;
+$warning: #F2B705;
+$font-family-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+@import "bootstrap/scss/bootstrap";
+@import "bootstrap-icons/font/bootstrap-icons.css";
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.fair-sidebar {
+  width: 260px;
+  min-height: calc(100vh - 56px);
+  background: #f8fafc;
+  border-right: 1px solid #e2e8f0;
+}
+
+.fair-navbar {
+  background-color: #1A3E72;
+}
+
+.fair-accent-bar {
+  height: 3px;
+  background-color: #F2B705;
+}
+
+.scoring-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  background: #ffffff;
+  border-bottom: 2px solid #1A3E72;
+}
+
+.fair-rich-content {
+  ul, ol {
+    padding-left: 1.5rem;
+    margin: 0.35rem 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.5rem 0;
+  }
+  td, th {
+    border: 1px solid #94a3b8;
+    padding: 0.35rem 0.55rem;
+    vertical-align: top;
+  }
+}

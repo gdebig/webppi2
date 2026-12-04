@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /files/
+Disallow: /storage/
+Disallow: /admin/
+Disallow: /dosen/
+Disallow: /mahasiswa/
+Disallow: /pii/

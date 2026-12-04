@@ -1,0 +1,13 @@
+# storage/.htaccess — tolak semua akses web langsung
+Require all denied
+Options -Indexes -ExecCGI -Includes
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .pl .py .cgi .sh .asp .aspx .jsp
+RemoveType    .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+SetHandler none
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow, noarchive"
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>
