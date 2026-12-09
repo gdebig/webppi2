@@ -64,6 +64,7 @@ final class AssessmentController extends Controller
         $data = $this->scoringService->loadCourseScoringData($assignment, $course);
         $gradeScale = $this->courses->gradeScaleForPeriod((int) $assignment['academic_period_id']);
         $allSummary = $this->scoringService->summaryForAssignment($assignment);
+        $courseMappings = $this->courses->mappingsForCourse((int) $course['id']);
 
         return $this->view('dosen/course-scoring', [
             'title' => (string) $course['name'] . ' — ' . (string) $student['name'],
@@ -73,6 +74,7 @@ final class AssessmentController extends Controller
             'scoring' => $data,
             'gradeScale' => $gradeScale,
             'allCoursesSummary' => $allSummary['courses'],
+            'courseMappings' => $courseMappings,
         ]);
     }
 

@@ -192,7 +192,7 @@ sudo a2enconf php8.5-fpm
 
    # Memori InnoDB (~50% RAM jika MySQL satu server dengan web, ~70% jika server DB khusus)
    innodb_buffer_pool_size = 1G
-   innodb_log_file_size = 256M
+   innodb_redo_log_capacity = 268435456
    innodb_flush_log_at_trx_commit = 1
    max_connections = 150
 
@@ -338,7 +338,7 @@ sudo find /var/www/fair2/storage -type f -exec chmod 640 {} \;
        <Directory "/var/www/fair2/public">
            Require all granted
            Options -Indexes -MultiViews -ExecCGI
-           AllowOverride FileInfo Indexes
+           AllowOverride All
        </Directory>
 
        <Directory "/var/www/fair2/storage">

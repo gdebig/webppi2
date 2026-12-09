@@ -1,0 +1,19 @@
+# FAIR2 Web PPI FT UI — Konfigurasi MySQL 8.4 LTS
+# Lokasi target: /etc/mysql/mysql.conf.d/99-fair2.cnf
+
+[mysqld]
+character-set-server = utf8mb4
+collation-server = utf8mb4_0900_ai_ci
+default-time-zone = '+07:00'
+sql_mode = STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+
+# Sesuaikan innodb_buffer_pool_size: 512M (RAM 2 GB), 1G (RAM 4 GB), 4G (RAM 8+ GB)
+innodb_buffer_pool_size = 512M
+innodb_redo_log_capacity = 268435456
+innodb_flush_log_at_trx_commit = 1
+max_connections = 150
+
+# Observabilitas kueri lambat (> 1 detik)
+slow_query_log = 1
+slow_query_log_file = /var/log/mysql/fair2-slow.log
+long_query_time = 1

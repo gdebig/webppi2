@@ -54,6 +54,59 @@ foreach ((array) ($allCoursesSummary ?? []) as $row) {
         </div>
     </div>
 
+    <?php
+    $mappedRows = is_array($courseMappings ?? null) ? $courseMappings : [];
+    $allPatterns = [];
+    $formOrderMap = array_flip(\App\Repositories\FairEntryRepository::formCodes());
+    usort($mappedRows, static function (array $a, array $b) use ($formOrderMap): int {
+        $oa = $formOrderMap[(string) ($a['form_code'] ?? '')] ?? 99;
+        $ob = $formOrderMap[(string) ($b['form_code'] ?? '')] ?? 99;
+
+        return $oa <=> $ob;
+    });
+    foreach ($mappedRows as $mr) {
+        foreach ((array) ($mr['competency_patterns_arr'] ?? []) as $pat) {
+            if (is_string($pat) && $pat !== '') {
+                $allPatterns[$pat] = true;
+            }
+        }
+    }
+    $patternLabels = array_map(static fn (string $p): string => rtrim($p, '%'), array_keys($allPatterns));
+    ?>
+    <?php if ($mappedRows !== []) : ?>
+        <div class="card">
+            <div class="card-body" style="font-size:0.86rem;color:#334155;">
+                <div style="margin-bottom:0.4rem;">
+                    <strong>Pemetaan MK <?= e($course['code']) ?>:</strong>
+                    <?php if ($patternLabels !== []) : ?>
+                        Kompetensi:
+                        <?php foreach ($patternLabels as $patLabel) : ?>
+                            <span class="badge text-bg-secondary" style="margin-right:0.2rem;"><?= e($patLabel) ?></span>
+                        <?php endforeach; ?>
+                    <?php else : ?>
+                        <span>Semua entri pada form terpetakan.</span>
+                    <?php endif; ?>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
+                    <span>Form sumber:</span>
+                    <?php foreach ($mappedRows as $mr) : ?>
+                        <?php
+                        $fc = (string) ($mr['form_code'] ?? '');
+                        $meta = \App\Repositories\FairEntryRepository::FORM_META[$fc] ?? null;
+                        $lbl = is_array($meta) ? $meta['label'] : ('Form ' . $fc);
+                        $cnt = isset($scoring['grouped'][$fc]) ? count((array) $scoring['grouped'][$fc]['items']) : 0;
+                        $extraCond = is_array($mr['extra_condition_arr'] ?? null) ? $mr['extra_condition_arr'] : [];
+                        $extraSuffix = isset($extraCond['role_code']) ? (' · ' . (string) $extraCond['role_code']) : '';
+                        ?>
+                        <span class="badge <?= e($cnt > 0 ? 'text-bg-primary' : 'text-bg-secondary') ?>" title="<?= e($lbl) ?>">
+                            <?= e($fc . $extraSuffix . ' (' . $cnt . ')') ?>
+                        </span>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <?php if (!$isLocked && !empty($scoring['grouped'])) : ?>
         <div class="card">
             <div class="card-body" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;justify-content:space-between;">

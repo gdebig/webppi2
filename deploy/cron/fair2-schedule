@@ -1,0 +1,7 @@
+# FAIR2 Web PPI FT UI — Cron Scheduler (jalankan setiap menit sebagai www-data)
+# Lokasi target: /etc/cron.d/fair2-schedule
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+* * * * * www-data /usr/bin/php __APP_DIR__/bin/console schedule:run >> __APP_DIR__/storage/logs/schedule.log 2>&1

@@ -71,9 +71,11 @@ final class CompetencySeeder
             ['P.9.4', 'Mengelola limbah B3 dan pengendalian pencemaran', 'P'],
             ['P.9.4.1', 'Mengendalikan emisi udara dan kualitas lingkungan kerja', 'P'],
             ['P.9.4.2', 'Mengelola pengolahan limbah cair dan padat industri', 'P'],
+            ['P.9.4.6', 'Mengelola keselamatan pengangkutan, penyimpanan, dan pembuangan bahan berbahaya (B3)', 'P'],
             ['P.10.2.1', 'Menjamin keselamatan konstruksi dan integritas struktur', 'P'],
             ['P.11.1', 'Melaksanakan pengelolaan lingkungan dan konservasi energi', 'P'],
             ['P.11.1.2', 'Melaksanakan audit energi dan efisiensi sumber daya', 'P'],
+            ['P.11.3', 'Melaksanakan kajian dampak lingkungan dan pengelolaan K3LL berkelanjutan', 'P'],
             ['P.11.3.1', 'Menyusun dokumen AMDAL/UKL-UPL dan pemantauan lingkungan', 'P'],
         ];
 

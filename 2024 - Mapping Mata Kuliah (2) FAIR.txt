@@ -1,0 +1,43 @@
+kodeetik (W1.2)
+II.1. Referensi Kode Etik dan Etika Profesi (#) (W1)
+II.2. Pengertian, Pendapat dan Pengalaman Sendiri (W1)
+I.3. Organisasi Profesi & Organisasi Lainnya Yang Dimasuki (W1)
+I.4. Tanda Penghargaan Yang Diterima (W1)
+I.6. Sertifikat Kompetensi dan Bidang Lainnya (yang Relevan) Yang Diikuti (#) (W1,W4)
+
+profesi(W1.1; W.2.2)
+I.2. Pendidikan Formal (W2) v
+I.3. Organisasi Profesi & Organisasi Lainnya Yang Dimasuki (W1) v
+I.4. Tanda Penghargaan Yang Diterima (W1) v
+I.5. Pendidikan/Pelatihan Teknik/Manajemen (W2,W4,P10) v
+I.6. Sertifikat Kompetensi dan Bidang Lainnya (yang Relevan) Yang Diikuti (#) (W1,W4) v
+III. KUALIFIKASI PROFESIONAL (W2,W3,W4,P6,P7,P8,P9,P10,P11) v
+IV. Pengalaman Mengajar Pelajaran Keinsinyuran dan/atau Manajemen dan/atau Pengalaman Mengembangkan Pendidikan/Pelatihan Keinsinyuran dan/atau Manajemen (W2,W3,W4,P5) v
+V.3 Seminar/Lokakarya Keinsinyuran Yang Diikuti (W2) 
+
+K3LH (W1.3; W1.4)
+I.3. Organisasi Profesi & Organisasi Lainnya Yang Dimasuki (W1)v
+I.4. Tanda Penghargaan Yang Diterima (W1)v
+I.6. Sertifikat Kompetensi dan Bidang Lainnya (yang Relevan) Yang Diikuti (#) (W1,W4)v
+
+P.8.3.6, P.10.2.1, P.11.3, W.2, W.3.1.5, W.4.5.8, W.4.5.9, P.9.1.4, P.9.1.5, P.9.4.1, P.9.4.2, P.9.4.6, P.11.1.2, 
+
+Seminar (W4.4; W4.5)
+I.5. Pendidikan/Pelatihan Teknik/Manajemen (W2,W4,P10) v
+I.6. Sertifikat Kompetensi dan Bidang Lainnya (yang Relevan) Yang Diikuti (#) (W1,W4) v
+III. KUALIFIKASI PROFESIONAL (W2,W3,W4,P6,P7,P8,P9,P10,P11) v
+IV. Pengalaman Mengajar Pelajaran Keinsinyuran dan/atau Manajemen dan/atau Pengalaman Mengembangkan Pendidikan/Pelatihan Keinsinyuran dan/atau Manajemen (W2,W3,W4,P5) v
+V.5.1. Karya Tulis di Bidang Keinsinyuran yang Dipublikasikan (W4) v
+V.2. Makalah/Tulisan Yang Disajikan Dalam Seminar/Lokakarya Keinsinyuran (W4) v
+VI. Bahasa yang Dikuasai (W4)
+
+Studi Kasus (W2.1; W2.3-6; W3.1-6; W4.1-3)
+I.2. Pendidikan Formal (W2)
+I.5. Pendidikan/Pelatihan Teknik/Manajemen (W2,W4,P10)
+I.6. Sertifikat Kompetensi dan Bidang Lainnya (yang Relevan) Yang Diikuti (#) (W1,W4)
+III. KUALIFIKASI PROFESIONAL (W2,W3,W4,P6,P7,P8,P9,P10,P11)
+IV. Pengalaman Mengajar Pelajaran Keinsinyuran dan/atau Manajemen dan/atau Pengalaman Mengembangkan Pendidikan/Pelatihan Keinsinyuran dan/atau Manajemen (W2,W3,W4,P5)
+V.5.1. Karya Tulis di Bidang Keinsinyuran yang Dipublikasikan (W4)
+V.2. Makalah/Tulisan Yang Disajikan Dalam Seminar/Lokakarya Keinsinyuran (W4)
+V.3 Seminar/Lokakarya Keinsinyuran Yang Diikuti (W2)
+VI. Bahasa yang Dikuasai (W4)

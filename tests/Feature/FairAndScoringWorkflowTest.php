@@ -942,4 +942,132 @@ final class FairAndScoringWorkflowTest extends TestCase
         self::assertStringContainsString('1/2 dipilih', $summaryPage->content());
         self::assertStringContainsString('Simulasi Rekap Nilai 6 Mata Kuliah', $summaryPage->content());
     }
+
+    public function test_FR_SCORE_10_pemetaan_mata_kuliah_sesuai_dokumen_2024_fair(): void
+    {
+        $period = $this->createActivePeriod('2026/2027', 'gasal');
+        $pembimbing = $this->createUser('Dosen Pemb Mapping', 'pembmap', 'pembmap@ui.ac.id', ['dosen']);
+        $penilai = $this->createUser('Dosen Pen Mapping', 'penmap', 'penmap@ui.ac.id', ['dosen']);
+        $st = $this->createStudent('Mhs Mapping 2024', 'mhsmap24', 'mhsmap24@ui.ac.id', (int) $period['id']);
+        $student = $st['student'];
+        $studentId = (int) $student['id'];
+
+        $fairService = $this->app->make(FairService::class);
+        $refs = $this->app->make(ReferenceRepository::class);
+        $compByCode = [];
+        foreach ($refs->allCompetencies() as $c) {
+            $compByCode[(string) $c['code']] = (int) $c['id'];
+        }
+        self::assertArrayHasKey('P.9.4.6', $compByCode);
+        self::assertArrayHasKey('P.11.3', $compByCode);
+
+        $this->actingAs((int) $st['user']['id'], 'mahasiswa');
+
+        // I.2 dengan W.2.2.1 -> masuk PROF, TIDAK masuk SK (karena SK = W2.1, W2.3-6)
+        $eduW22 = $fairService->saveEntry('1.2', $student, [
+            'degree_code' => 's1', 'institution' => 'UI Standar', 'major' => 'Teknik Sipil', 'graduation_year' => 2019, 'gpa' => 3.60,
+        ], [$compByCode['W.2.2.1']]);
+
+        // I.2 dengan W.2.1.1 -> masuk SK, TIDAK masuk PROF
+        $eduW21 = $fairService->saveEntry('1.2', $student, [
+            'degree_code' => 's2', 'institution' => 'UI Riset', 'major' => 'Teknik Sipil', 'graduation_year' => 2022, 'gpa' => 3.85,
+        ], [$compByCode['W.2.1.1']]);
+
+        // I.3 dengan W.2.3 -> TIDAK masuk SK (I.3 tidak ada di pemetaan SK 2024)
+        $orgOnlyW23 = $fairService->saveEntry('1.3', $student, [
+            'name' => 'Org Konsultansi', 'org_type_code' => 'ins', 'start_year' => 2020, 'duration_code' => 'sd5',
+            'position_code' => 'anggota', 'org_level_code' => 'nasional', 'scope_code' => 'aso',
+        ], [$compByCode['W.2.3']]);
+
+        // I.5 dengan W.4.5 -> masuk SEM (form 1.5 sekarang masuk SEM sesuai 2024 TXT), TIDAK masuk SK
+        $trainW45 = $fairService->saveEntry('1.5', $student, [
+            'name' => 'Pelatihan Kepemimpinan Tim', 'organizer' => 'PII', 'training_year' => 2024,
+            'hours_code' => 'smp100', 'level_code' => 'lanjut',
+        ], [$compByCode['W.4.5']]);
+
+        // III dengan P.9.4.6 -> masuk K3LL
+        $qualK3 = $fairService->saveEntry('3', $student, [
+            'start_date' => '2021-01-01', 'duration_code' => 'smp3', 'institution' => 'PT Kimia Aman',
+            'position_title' => 'HSE Lead', 'position_code' => 'supervisor', 'project_name' => 'Pengelolaan Limbah B3',
+            'project_value_code' => '1m_5m', 'responsibility_value_code' => 'sd1m', 'hr_code' => 'sedang',
+            'difficulty_code' => 'tinggi', 'scale_code' => 'nasional',
+        ], [$compByCode['P.9.4.6']]);
+
+        // V.1 hanya dengan W.4.1 (tanpa W.4.4/W.4.5) -> masuk SK, TIDAK masuk SEM
+        $pubOnlySk = $fairService->saveEntry('5.1', $student, [
+            'title' => 'Manajemen Proyek Infrastruktur', 'media_name' => 'Jurnal Manajemen',
+            'media_level_code' => 'nasional', 'pub_year' => 2024, 'difficulty_code' => 'sedang',
+        ], [$compByCode['W.4.1']]);
+
+        // V.3 dengan W.2.2.1 -> masuk PROF (V.3 sekarang masuk PROF sesuai 2024 TXT!)
+        $semProf = $fairService->saveEntry('5.3', $student, [
+            'seminar_name' => 'Lokakarya Standar SNI', 'organizer' => 'BSN', 'seminar_year' => 2025,
+            'role_code' => 'peserta', 'level_code' => 'nasional', 'difficulty_code' => 'sedang',
+        ], [$compByCode['W.2.2.1']]);
+
+        // VI Bahasa dengan W.4.4 -> masuk SEM (form 6 sekarang masuk SEM sesuai 2024 TXT), TIDAK masuk SK
+        $langSem = $fairService->saveEntry('6', $student, [
+            'language_name' => 'Bahasa Inggris', 'lang_type_code' => 'asing', 'verbal_skill_code' => 'aktif', 'test_score' => 'IELTS 7.0',
+        ], [$compByCode['W.4.4']]);
+
+        $this->app->make(AcademicService::class)->assignLecturer($studentId, (int) $period['id'], (int) $pembimbing['id'], (int) $penilai['id']);
+
+        $courses = $this->app->make(CourseRepository::class);
+        $mapper = $this->app->make(CourseMappingService::class);
+
+        // Cek PROF: berisi eduW22 & semProf (V.3!), tidak berisi eduW21
+        $profCourse = $courses->findByCode('PROF');
+        \assert($profCourse !== null);
+        $profGrouped = $mapper->groupedItemsFor($studentId, (int) $profCourse['id']);
+        self::assertArrayHasKey('1.2', $profGrouped);
+        self::assertArrayHasKey('5.3', $profGrouped);
+        $profIds = array_map(static fn (array $i): int => (int) $i['id'], $mapper->itemsFor($studentId, (int) $profCourse['id']));
+        self::assertContains($eduW22, $profIds);
+        self::assertContains($semProf, $profIds);
+        self::assertNotContains($eduW21, $profIds);
+
+        // Cek K3LL: berisi qualK3 (P.9.4.6)
+        $k3llCourse = $courses->findByCode('K3LL');
+        \assert($k3llCourse !== null);
+        $k3llGrouped = $mapper->groupedItemsFor($studentId, (int) $k3llCourse['id']);
+        self::assertArrayHasKey('3', $k3llGrouped);
+        self::assertSame($qualK3, (int) $k3llGrouped['3']['items'][0]['id']);
+
+        // Cek SEM: berisi trainW45 (1.5) & langSem (6), TIDAK berisi pubOnlySk (5.1 tanpa W.4.4/W.4.5)
+        $semCourse = $courses->findByCode('SEM');
+        \assert($semCourse !== null);
+        $semGrouped = $mapper->groupedItemsFor($studentId, (int) $semCourse['id']);
+        self::assertArrayHasKey('1.5', $semGrouped);
+        self::assertArrayHasKey('6', $semGrouped);
+        self::assertArrayNotHasKey('5.1', $semGrouped);
+        $semIds = array_map(static fn (array $i): int => (int) $i['id'], $mapper->itemsFor($studentId, (int) $semCourse['id']));
+        self::assertContains($trainW45, $semIds);
+        self::assertContains($langSem, $semIds);
+        self::assertNotContains($pubOnlySk, $semIds);
+
+        // Cek SK: berisi eduW21 (W.2.1) & pubOnlySk (W.4.1), TIDAK berisi eduW22 (W.2.2), orgOnlyW23 (I.3), trainW45 (W.4.5), langSem (W.4.4)
+        $skCourse = $courses->findByCode('SK');
+        \assert($skCourse !== null);
+        $skIds = array_map(static fn (array $i): int => (int) $i['id'], $mapper->itemsFor($studentId, (int) $skCourse['id']));
+        self::assertContains($eduW21, $skIds);
+        self::assertContains($pubOnlySk, $skIds);
+        self::assertNotContains($eduW22, $skIds);
+        self::assertNotContains($orgOnlyW23, $skIds);
+        self::assertNotContains($trainW45, $skIds);
+        self::assertNotContains($langSem, $skIds);
+
+        // Cek tampilan halaman penilaian MK identik untuk Pembimbing dan Penilai dan dikelompokkan per form
+        $this->actingAs((int) $pembimbing['id'], 'dosen');
+        $respPemb = $this->getRequest('/dosen/students/' . $studentId . '/courses/SEM');
+        self::assertSame(200, $respPemb->status());
+        self::assertStringContainsString('Pemetaan MK SEM:', $respPemb->content());
+        self::assertStringContainsString('I.5 Pendidikan/Pelatihan Teknik dan Manajemen', $respPemb->content());
+        self::assertStringContainsString('VI Bahasa yang Dikuasai', $respPemb->content());
+
+        $this->actingAs((int) $penilai['id'], 'dosen');
+        $respPen = $this->getRequest('/dosen/students/' . $studentId . '/courses/SEM');
+        self::assertSame(200, $respPen->status());
+        self::assertStringContainsString('I.5 Pendidikan/Pelatihan Teknik dan Manajemen', $respPen->content());
+        self::assertStringContainsString('VI Bahasa yang Dikuasai', $respPen->content());
+    }
 }
